@@ -2755,30 +2755,29 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div>
-                <span className="control-group-label">System audio</span>
+              <fieldset className="system-audio-controls" disabled={starting || sharing}>
+                <legend className="control-group-label">System audio</legend>
                 <button
                   type="button"
                   className="icon-toggle"
                   aria-label={audio ? "Turn system audio off" : "Turn system audio on"}
                   aria-pressed={audio}
-                  title={sharing ? "Stop sharing to change audio capture" : undefined}
-                  disabled={sharing || starting}
-                  onClick={() => {
-                    setAudio((enabled) => !enabled);
-                  }}
+                  onClick={() => setAudio((enabled) => !enabled)}
                 >
                   {audio ? <Volume2 size={17} /> : <VolumeX size={17} />}
                 </button>
-              </div>
-              {window.airspanDesktop?.setMuteForNextCapture && (
-                <label className="local-audio-option">
-                  <input type="checkbox" checked={audio && muteLocal}
-                    disabled={!audio || sharing || starting}
-                    onChange={event => setMuteLocal(event.target.checked)} />
-                  Mute this PC
-                </label>
-              )}
+                {window.airspanDesktop?.setMuteForNextCapture && (
+                  <label className="local-audio-option">
+                    <input
+                      type="checkbox"
+                      checked={audio && muteLocal}
+                      disabled={!audio}
+                      onChange={event => setMuteLocal(event.target.checked)}
+                    />
+                    Mute this PC
+                  </label>
+                )}
+              </fieldset>
             </div>
 
             {sharing ? (
