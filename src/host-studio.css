@@ -547,9 +547,22 @@ input:focus-visible {
 
 .stream-preferences {
   min-width: 0;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.local-audio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.local-audio-option input {
+  accent-color: var(--blue);
 }
 
 .control-group-label {
