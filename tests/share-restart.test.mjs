@@ -6,8 +6,6 @@ import { chromium } from "playwright-core";
 const appUrl = "http://127.0.0.1";
 const builtApp = new URL("../web-dist/", import.meta.url);
 
-// A simulated receiver can continue advertising a connected control channel
-// after it discards the previous share's audio transport.
 function installReceiverFixture() {
   const device = { id: "fixture", name: "Test TV", addresses: [], paired: true };
   const offline = { status: "offline", connected: false, paired: true, deviceId: device.id };
@@ -47,8 +45,6 @@ function installReceiverFixture() {
     sendAirPlayVideoFrame() { fixture.videoFrames++; },
   };
 
-  // Use real capture tracks and the application's encoders without opening
-  // physical devices, playing a tone locally, or contacting a real receiver.
   window.RTCPeerConnection = class extends RTCPeerConnection {
     constructor() { super({ iceServers: [] }); }
   };
@@ -111,6 +107,7 @@ test("three desktop shares negotiate independent AirPlay audio before muting the
     await stop.click();
     await page.waitForFunction(() => receiver.stream.getTracks().every(t => t.readyState === "ended"));
     await page.evaluate(async () => {
+      // The TV can discard the audio transport while still reporting a connection.
       receiver.retired = receiver.connections;
       await receiver.releaseSource();
     });

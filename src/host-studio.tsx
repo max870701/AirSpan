@@ -1643,7 +1643,6 @@ export function HostStudio() {
     useState(false);
   const [airPlayPairingDeviceId, setAirPlayPairingDeviceId] =
     useState<string | null>(null);
-  // Pairing survives Stop sharing; the negotiated media target is single-use.
   const preparedAirPlay = useRef<{
     device: AirPlayDevice;
     target: AirPlayVideoTarget | null;
@@ -1663,16 +1662,11 @@ export function HostStudio() {
   const airPlayPinInputRef =
     useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-  return () => {
-    captureRef.current?.abort();
-    h264StopRef.current?.();
-    h264StopRef.current =
-      null;
-    airPlayAudioStopRef.current?.();
-    airPlayAudioStopRef.current =
-      null;
-  };
-}, []);
+    return () => {
+      captureRef.current?.abort();
+      stopAirPlayMedia();
+    };
+  }, []);
   useEffect(() => {
     airPlayPinValueRef.current =
       airPlayPin;
@@ -1892,12 +1886,7 @@ useEffect(() => {
         ].includes(state.status)
       ) {
         quietCaptureRef.current?.abort();
-        h264StopRef.current?.();
-        h264StopRef.current =
-          null;
-        airPlayAudioStopRef.current?.();
-        airPlayAudioStopRef.current =
-          null;
+        stopAirPlayMedia();
         preparedAirPlay.current = null;
       }
     });
@@ -2389,12 +2378,6 @@ useEffect(() => {
     return `${origin}/display/${code}`;
   }, [code, pairingOrigin]);
 
-  useEffect(() => {
-    return () => {
-      preview?.getTracks().forEach((t) => t.stop());
-    };
-  }, [preview]);
-
   const connectedDisplays = session.peers.filter(
     (p) => p.connectionState === "connected" && p.name === "display",
   );
@@ -2426,8 +2409,7 @@ useEffect(() => {
       let mediaTarget = prepared?.target;
       const receiver = prepared?.device ?? activeAirPlayDevice;
       if (!mediaTarget && receiver && (prepared || airPlayConnection.paired)) {
-        // Reconnect with the saved pairing so RECORD and SETUP allocate a new
-        // RTP timeline and audio ports before the next desktop capture starts.
+        // The pairing is reusable, but each share needs fresh receiver ports.
         mediaTarget = await connectAirPlayDevice(receiver);
         if (!mediaTarget) {
           throw new Error(`Could not start a new AirPlay session with ${receiver.name}. Reconnect and try again.`);
