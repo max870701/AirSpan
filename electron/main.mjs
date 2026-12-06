@@ -8610,10 +8610,10 @@ controlChannel:
 verified: true,
     };
 
-    const videoTarget =
-  getAirPlayVideoTarget(
-    verified.controlChannel.receiverInfo,
-  );
+    const videoTarget = {
+      ...getAirPlayVideoTarget(verified.controlChannel.receiverInfo),
+      audioAvailable: Boolean(verified.controlChannel.audioSetup?.remoteDataPort),
+    };
 
 console.log(
   "[AirSpan] Saved AirPlay pairing verified:",

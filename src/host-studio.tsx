@@ -62,6 +62,7 @@ type AirPlayConnectionState = {
   paired: boolean;
 };
 type AirPlayVideoTarget = {
+  audioAvailable?: boolean;
   width: number;
   height: number;
   maxFPS: number;
@@ -1642,13 +1643,11 @@ export function HostStudio() {
     useState(false);
   const [airPlayPairingDeviceId, setAirPlayPairingDeviceId] =
     useState<string | null>(null);
-  const [
-  airPlayVideoTarget,
-  setAirPlayVideoTarget,
-] =
-  useState<AirPlayVideoTarget | null>(
-    null,
-  );
+  // Pairing survives Stop sharing; the negotiated media target is single-use.
+  const preparedAirPlay = useRef<{
+    device: AirPlayDevice;
+    target: AirPlayVideoTarget | null;
+  } | null>(null);
   const h264StopRef =
   useRef<
     (() => void) | null
@@ -1899,7 +1898,7 @@ useEffect(() => {
         airPlayAudioStopRef.current?.();
         airPlayAudioStopRef.current =
           null;
-        setAirPlayVideoTarget(null);
+        preparedAirPlay.current = null;
       }
     });
 
@@ -1927,6 +1926,10 @@ async function startAirPlayMediaForStream(
 
   if (!target) {
     return;
+  }
+
+  if (preparedAirPlay.current?.target === target) {
+    preparedAirPlay.current.target = null;
   }
 
   try {
@@ -2029,7 +2032,7 @@ async function connectAirPlayDevice(
   quietCaptureRef.current?.abort();
   stopAirPlayMedia();
   setConnectingAirPlayId(device.id);
-  setAirPlayVideoTarget(null);
+  preparedAirPlay.current = null;
   setShowAirPlayPin(false);
   setAirPlayPairingDeviceId(null);
   setAirPlayPin("");
@@ -2092,9 +2095,7 @@ async function connectAirPlayDevice(
 
   const videoTarget =
     result.videoTarget ?? null;
-  setAirPlayVideoTarget(
-    videoTarget,
-  );
+  preparedAirPlay.current = { device, target: videoTarget };
 
 console.log(
   "[AirSpan] Receiver video target:",
@@ -2178,7 +2179,7 @@ async function disconnectAirPlayDevice() {
   airPlayConnectAttemptRef.current += 1;
   quietCaptureRef.current?.abort();
   stopAirPlayMedia();
-  setAirPlayVideoTarget(null);
+  preparedAirPlay.current = null;
   setConnectingAirPlayId(null);
   setShowAirPlayPin(false);
   setAirPlayStatus(
@@ -2245,7 +2246,7 @@ async function forgetAirPlayDevice(
       device.id
     ) {
       stopAirPlayMedia();
-      setAirPlayVideoTarget(null);
+      preparedAirPlay.current = null;
     }
 
     const result =
@@ -2421,37 +2422,24 @@ useEffect(() => {
     signal.addEventListener("abort", endCapture, { once: true });
 
     try {
-      // A receiver may close its media socket after Stop sharing even though
-      // the user is still paired with it. Reconnect the selected paired device
-      // before starting the next media session so audio gets fresh sockets and
-      // a new clock mapping instead of silently sending into a dead channel.
-      let mediaTarget = airPlayVideoTarget;
-      if (
-        !mediaTarget &&
-        airPlayConnection.paired &&
-        !airPlayConnection.connected &&
-        [
-          "disconnected",
-          "offline",
-          "error",
-        ].includes(airPlayConnection.status) &&
-        activeAirPlayDevice
-      ) {
-        try {
-          mediaTarget =
-            await connectAirPlayDevice(
-              activeAirPlayDevice,
-            );
-        } catch (error) {
-          console.error(
-            "[AirSpan] Could not reconnect AirPlay before sharing:",
-            error,
-          );
+      const prepared = preparedAirPlay.current;
+      let mediaTarget = prepared?.target;
+      const receiver = prepared?.device ?? activeAirPlayDevice;
+      if (!mediaTarget && receiver && (prepared || airPlayConnection.paired)) {
+        // Reconnect with the saved pairing so RECORD and SETUP allocate a new
+        // RTP timeline and audio ports before the next desktop capture starts.
+        mediaTarget = await connectAirPlayDevice(receiver);
+        if (!mediaTarget) {
+          throw new Error(`Could not start a new AirPlay session with ${receiver.name}. Reconnect and try again.`);
         }
       }
 
       signal.throwIfAborted();
       if (quiet && !mediaTarget) throw new Error("Connect an AirPlay receiver to mute this PC.");
+      if (quiet && mediaTarget?.audioAvailable === false) {
+        if (preparedAirPlay.current) preparedAirPlay.current.target = null;
+        throw new Error("The receiver did not open its audio channel. Try sharing again.");
+      }
       if (quiet) quietCaptureRef.current = capture;
       await window.airspanDesktop?.setMuteForNextCapture?.(quiet);
       signal.throwIfAborted();
@@ -2786,7 +2774,7 @@ useEffect(() => {
                 Stop sharing
               </Button>
             ) : (
-              <Button onClick={startShare} disabled={starting} size="lg">
+              <Button onClick={startShare} disabled={starting || isAirPlayBusy} size="lg">
                 <MonitorUp size={17} />
                 Share screen
               </Button>
