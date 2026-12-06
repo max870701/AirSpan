@@ -48,12 +48,12 @@ Receiver behavior varies by manufacturer and firmware. Apple TV and many AirPlay
 
 ## Install AirSpan
 
-1. Open the repository's [latest release](../../releases/latest).
-2. Download **AirSpan Setup 1.0.1.exe**.
+1. Choose a version from [Releases](../../releases), or build a development branch using the [Windows build instructions](BUILD-WINDOWS.md).
+2. Locate `AirSpan Setup <version>.exe` in the release assets or the local `dist/` folder.
 3. Run the installer and choose an installation folder.
 4. Start AirSpan from the Start menu or desktop shortcut.
 
-The portable release can be used without installation. Download **AirSpan-1.0.1-portable.exe** and run it from a folder where you have permission to write files.
+The portable release can be used without installation. Run `AirSpan-<version>-portable.exe` from a folder where you have permission to write files.
 
 ### Windows SmartScreen warning
 
